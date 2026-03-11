@@ -13,9 +13,7 @@
  * ```
  */
 
-// Use dynamic require to avoid hard React dependency at import time
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const React = require("react");
+import { useState, useCallback, useEffect } from "react";
 
 const STORAGE_KEY = "convex-passkey-session";
 
@@ -123,10 +121,10 @@ interface AuthOptions {
  * ```
  */
 export function usePasskeyRegister(options: RegisterOptions) {
-  const [isRegistering, setIsRegistering] = React.useState(false);
-  const [error, setError] = React.useState<Error | null>(null);
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
 
-  const register = React.useCallback(
+  const register = useCallback(
     async (identifier: string, displayName?: string) => {
       setIsRegistering(true);
       setError(null);
@@ -228,10 +226,10 @@ export function usePasskeyRegister(options: RegisterOptions) {
  * ```
  */
 export function usePasskeyLogin(options: LoginOptions) {
-  const [isLoggingIn, setIsLoggingIn] = React.useState(false);
-  const [error, setError] = React.useState<Error | null>(null);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
 
-  const login = React.useCallback(
+  const login = useCallback(
     async (identifier?: string) => {
       setIsLoggingIn(true);
       setError(null);
@@ -322,10 +320,10 @@ export function usePasskeyLogin(options: LoginOptions) {
  */
 export function usePasskeyAuth(options: AuthOptions) {
   const storageKey = options.storageKey ?? STORAGE_KEY;
-  const [user, setUser] = React.useState<{ userId: string; expiresAt?: number } | null>(null);
-  const [isLoading, setIsLoading] = React.useState(true);
+  const [user, setUser] = useState<{ userId: string; expiresAt?: number } | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  React.useEffect(() => {
+  useEffect(() => {
     let cancelled = false;
 
     async function checkSession() {
@@ -368,7 +366,7 @@ export function usePasskeyAuth(options: AuthOptions) {
     };
   }, [options, storageKey]);
 
-  const logout = React.useCallback(async () => {
+  const logout = useCallback(async () => {
     const token = localStorage.getItem(storageKey);
     if (token) {
       try {

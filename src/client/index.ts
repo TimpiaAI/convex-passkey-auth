@@ -322,6 +322,32 @@ export class PasskeyAuth {
   }
 
   /**
+   * Mint a JWT for a validated session, compatible with Convex's auth system.
+   * Call after validateSession confirms the user is authenticated.
+   */
+  async mintSessionJWT(
+    ctx: RunMutationCtx,
+    args: {
+      userId: string;
+      identifier: string;
+      issuer: string;
+      audience?: string;
+      expiresInMs?: number;
+    }
+  ): Promise<{ token: string; expiresAt: number }> {
+    return await ctx.runMutation(
+      this.component.public.mintSessionJWT,
+      {
+        userId: args.userId,
+        identifier: args.identifier,
+        issuer: args.issuer,
+        audience: args.audience,
+        expiresInMs: args.expiresInMs,
+      }
+    );
+  }
+
+  /**
    * Get the public key for JWT verification.
    */
   async getPublicKey(

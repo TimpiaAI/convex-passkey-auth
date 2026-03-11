@@ -29,6 +29,7 @@ export const api: {
     revokePasskey: any;
     getUser: any;
     getOrCreateSigningKey: any;
+    mintSessionJWT: any;
     getPublicKey: any;
   };
 } = null as any;

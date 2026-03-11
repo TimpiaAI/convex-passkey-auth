@@ -665,6 +665,86 @@ export const getOrCreateSigningKey = mutation({
 });
 
 /**
+ * Mint a JWT for a validated session.
+ * The JWT is compatible with Convex's auth system (HS256 signed, standard claims).
+ * The caller must provide a pre-validated userId (from validateSession).
+ */
+export const mintSessionJWT = mutation({
+  args: {
+    userId: v.string(),
+    identifier: v.string(),
+    issuer: v.string(),
+    audience: v.optional(v.string()),
+    expiresInMs: v.optional(v.number()),
+  },
+  returns: v.object({
+    token: v.string(),
+    expiresAt: v.number(),
+  }),
+  handler: async (ctx, args) => {
+    const now = Date.now();
+    const expiresInMs = args.expiresInMs ?? 60 * 60 * 1000; // 1 hour default
+    const expiresAt = now + expiresInMs;
+
+    // Get or create the signing key
+    const existing = await ctx.db.query("signingKeys").collect();
+    let signingKey = existing.find((k) => k.active);
+
+    if (!signingKey) {
+      const secretBytes = new Uint8Array(64);
+      crypto.getRandomValues(secretBytes);
+      const secret = btoa(String.fromCharCode(...secretBytes));
+      const id = await ctx.db.insert("signingKeys", {
+        publicKey: secret,
+        privateKey: secret,
+        algorithm: "HS256",
+        createdAt: now,
+        active: true,
+      });
+      signingKey = (await ctx.db.get(id))!;
+    }
+
+    // Build JWT header and payload
+    const header = { alg: "HS256", typ: "JWT" };
+    const payload = {
+      sub: args.userId,
+      iss: args.issuer,
+      aud: args.audience ?? args.issuer,
+      iat: Math.floor(now / 1000),
+      exp: Math.floor(expiresAt / 1000),
+      identifier: args.identifier,
+    };
+
+    const encodedHeader = base64urlEncodeString(JSON.stringify(header));
+    const encodedPayload = base64urlEncodeString(JSON.stringify(payload));
+    const signingInput = `${encodedHeader}.${encodedPayload}`;
+
+    // Sign with HMAC-SHA256
+    const keyData = Uint8Array.from(atob(signingKey.privateKey), (c) => c.charCodeAt(0));
+    const cryptoKey = await crypto.subtle.importKey(
+      "raw",
+      keyData,
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"]
+    );
+    const signatureBuffer = await crypto.subtle.sign("HMAC", cryptoKey, new TextEncoder().encode(signingInput));
+    const signature = base64urlEncode(new Uint8Array(signatureBuffer));
+
+    const token = `${signingInput}.${signature}`;
+
+    return { token, expiresAt };
+  },
+});
+
+/**
+ * Base64url-encode a string (for JWT segments).
+ */
+function base64urlEncodeString(str: string): string {
+  return btoa(str).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/**
  * Get the public key for JWT verification.
  */
 export const getPublicKey = query({
